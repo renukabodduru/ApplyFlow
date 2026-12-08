@@ -18,6 +18,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/dashboard";
+  const authError = searchParams.get("error");
   const { isConfigured } = getSupabaseConfig();
 
   const [email, setEmail] = useState("");
@@ -73,6 +74,14 @@ function LoginForm() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {authError === "auth_callback_failed" ? (
+              <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900">
+                Sign-in could not be completed. Make sure{" "}
+                <code className="font-mono">http://localhost:3000/auth/callback</code>{" "}
+                is listed under Supabase Redirect URLs and try again.
+              </div>
+            ) : null}
+
             {!isConfigured ? (
               <div className="mb-4 rounded-xl border border-orange-200 bg-orange-50/70 p-3 text-xs text-orange-900">
                 Supabase environment variables are missing. Add{" "}

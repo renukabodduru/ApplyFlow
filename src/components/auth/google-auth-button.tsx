@@ -26,8 +26,7 @@ export function GoogleAuthButton({
     setLoading(true);
     try {
       const supabase = createClient();
-      const appUrl =
-        process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
+      const appUrl = window.location.origin;
       const safeNext =
         nextPath.startsWith("/") && !nextPath.startsWith("//")
           ? nextPath

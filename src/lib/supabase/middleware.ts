@@ -29,6 +29,16 @@ export async function updateSession(request: NextRequest) {
     return response;
   }
 
+  // If Supabase OAuth fell back to Site URL "/" with ?code=..., forward to /auth/callback
+  if (pathname === "/" && request.nextUrl.searchParams.has("code")) {
+    const callbackUrl = request.nextUrl.clone();
+    callbackUrl.pathname = "/auth/callback";
+    if (!callbackUrl.searchParams.has("next")) {
+      callbackUrl.searchParams.set("next", "/dashboard");
+    }
+    return NextResponse.redirect(callbackUrl);
+  }
+
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll() {
