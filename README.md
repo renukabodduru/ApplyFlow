@@ -3,7 +3,10 @@
 
 ApplyFlow is a centralized job search workspace for college students, fresh graduates, and active professionals. It tracks job applications across 8 pipeline stages, follow-up reminders, resume versions, and pipeline analytics—backed by Next.js, TypeScript, Tailwind CSS, and Supabase PostgreSQL with Row Level Security.
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> b0db723ee567090b281140eba0eb5776c9d0fa4a
 
 ## Local Setup
 
