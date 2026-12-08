@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ApplyFlow Clipper</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="header">
+        <div class="brand">
+          <span class="logo-dot"></span>
+          <span>ApplyFlow</span>
+        </div>
+        <button id="toggle-settings" type="button" class="link-btn">
+          Settings
+        </button>
+      </header>
+
+      <!-- Settings View -->
+      <section id="settings-view" class="panel hidden">
+        <h2>Connect ApplyFlow Account</h2>
+        <p class="hint">
+          Generate a personal token in ApplyFlow → <strong>Settings</strong> and paste it below.
+        </p>
+
+        <label for="server-url">ApplyFlow URL</label>
+        <input
+          id="server-url"
+          type="url"
+          placeholder="http://localhost:3000"
+        />
+
+        <label for="api-token">Extension API Token</label>
+        <input
+          id="api-token"
+          type="password"
+          placeholder="af_ext_..."
+          autocomplete="off"
+        />
+
+        <div class="row">
+          <button id="save-settings" type="button" class="btn-primary">
+            Save & Verify
+          </button>
+          <button id="back-to-clipper" type="button" class="btn-secondary">
+            Back
+          </button>
+        </div>
+        <p id="settings-status" class="status"></p>
+      </section>
+
+      <!-- Capture / Confirmation View -->
+      <section id="clipper-view" class="panel">
+        <div id="connect-cta" class="connect-box hidden">
+          <p class="connect-text">
+            Connect your ApplyFlow account once to save jobs in one click.
+          </p>
+          <button id="one-click-connect" type="button" class="btn-primary">
+            Connect ApplyFlow Account (1-Click)
+          </button>
+        </div>
+
+        <div id="detect-banner" class="banner hidden"></div>
+
+        <form id="capture-form">
+          <label for="company">Company *</label>
+          <input id="company" required placeholder="e.g. Stripe" />
+
+          <label for="job_title">Job title *</label>
+          <input id="job_title" required placeholder="e.g. Software Engineer Intern" />
+
+          <div class="grid-2">
+            <div>
+              <label for="platform">Platform</label>
+              <select id="platform">
+                <option value="Unstop">Unstop</option>
+                <option value="Internshala">Internshala</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="Indeed">Indeed</option>
+                <option value="Wellfound">Wellfound</option>
+                <option value="Handshake">Handshake</option>
+                <option value="Company Website">Company Website</option>
+                <option value="Browser Extension">Browser Extension</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="status">Status</label>
+              <select id="status">
+                <option value="Applied">Applied</option>
+                <option value="Saved">Saved</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="location">Location</label>
+              <input id="location" placeholder="Remote / City" />
+            </div>
+            <div>
+              <label for="applied_date">Applied date</label>
+              <input id="applied_date" type="date" />
+            </div>
+          </div>
+
+          <label for="job_url">Job URL</label>
+          <input id="job_url" type="url" placeholder="https://..." />
+
+          <div class="reminder-box">
+            <label class="checkbox-row reminder-toggle">
+              <input id="reminder-check" type="checkbox" checked />
+              <span id="reminder-toggle-label">Set follow-up / submission reminder</span>
+            </label>
+            <div id="reminder-fields" class="grid-2">
+              <div>
+                <label for="reminder_date">Reminder date</label>
+                <input id="reminder_date" type="date" />
+              </div>
+              <div>
+                <label for="reminder_title">Reminder note</label>
+                <input
+                  id="reminder_title"
+                  placeholder="Follow up on submission"
+                />
+              </div>
+            </div>
+          </div>
+
+          <label for="notes">Notes (optional)</label>
+          <textarea id="notes" rows="2" placeholder="Role notes..."></textarea>
+
+          <label class="checkbox-row">
+            <input id="confirm-check" type="checkbox" checked required />
+            <span>I confirm these extracted details are accurate</span>
+          </label>
+
+          <button id="submit-btn" type="submit" class="btn-accent">
+            Confirm & Save to ApplyFlow
+          </button>
+        </form>
+
+        <p id="form-status" class="status"></p>
+      </section>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

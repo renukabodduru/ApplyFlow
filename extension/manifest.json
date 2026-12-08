@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyFlow — Job Application Clipper",
+  "version": "1.0.0",
+  "description": "Detects supported job application pages (Unstop, LinkedIn, Indeed, Greenhouse, Lever, Workday), confirms extracted details, and saves them to your ApplyFlow account.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Save job to ApplyFlow",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://unstop.com/*",
+    "https://*.unstop.com/*",
+    "https://internshala.com/*",
+    "https://*.internshala.com/*",
+    "https://www.linkedin.com/*",
+    "https://*.indeed.com/*",
+    "https://wellfound.com/*",
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://*.myworkdayjobs.com/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*",
+    "https://*.vercel.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:3000/connect-extension*",
+        "http://127.0.0.1:3000/connect-extension*",
+        "https://*.vercel.app/connect-extension*"
+      ],
+      "js": ["applyflow-bridge.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://unstop.com/*",
+        "https://*.unstop.com/*",
+        "https://internshala.com/*",
+        "https://*.internshala.com/*",
+        "https://www.linkedin.com/jobs/*",
+        "https://*.indeed.com/*",
+        "https://wellfound.com/jobs/*",
+        "https://boards.greenhouse.io/*",
+        "https://job-boards.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://*.myworkdayjobs.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
