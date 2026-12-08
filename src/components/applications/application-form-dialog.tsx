@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { fetchJson, invalidatePipelineQueries } from "@/lib/api/client-helpers";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -110,26 +111,19 @@ function ApplicationFormInner({
       const url = isEdit
         ? `/api/applications/${application!.id}`
         : "/api/applications";
-      const res = await fetch(url, {
-        method: isEdit ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to save application");
-      return json;
+      return fetchJson(
+        url,
+        {
+          method: isEdit ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+        "Failed to save application"
+      );
     },
     onSuccess: () => {
       toast.success(isEdit ? "Application updated" : "Application added");
-      queryClient.invalidateQueries({ queryKey: ["applications"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
-      queryClient.invalidateQueries({ queryKey: ["follow-ups"] });
-      if (application?.id) {
-        queryClient.invalidateQueries({
-          queryKey: ["application", application.id],
-        });
-      }
+      invalidatePipelineQueries(queryClient, application?.id);
       onClose();
     },
     onError: (err: Error) => toast.error(err.message),

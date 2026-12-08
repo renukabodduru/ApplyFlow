@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { invalidatePipelineQueries } from "@/lib/api/client-helpers";
 import { STATUS_META } from "@/lib/constants";
 import { cn, formatShortDate, isDateOverdue } from "@/lib/utils";
 import {
@@ -42,9 +43,11 @@ import {
 function KanbanCardContent({
   app,
   isDragging = false,
+  onMoveStage,
 }: {
   app: Application;
   isDragging?: boolean;
+  onMoveStage?: (id: string, status: ApplicationStatus) => void;
 }) {
   const followUpOverdue = app.next_follow_up_date
     ? isDateOverdue(app.next_follow_up_date, false)
@@ -71,18 +74,43 @@ function KanbanCardContent({
             {app.job_title}
           </Link>
         </div>
-        <GripVertical className="h-4 w-4 shrink-0 text-zinc-300" />
+        <GripVertical
+          className="h-4 w-4 shrink-0 text-zinc-300"
+          aria-hidden="true"
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <StatusBadge status={app.status} className="text-[11px] px-2 py-0" />
         {app.applied_date ? (
           <span className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-400">
-            <Calendar className="h-3 w-3" />
+            <Calendar className="h-3 w-3" aria-hidden="true" />
             {formatShortDate(app.applied_date)}
           </span>
         ) : null}
       </div>
+
+      {onMoveStage && !isDragging ? (
+        <div
+          className="mt-2.5"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <select
+            aria-label={`Move ${app.company} ${app.job_title} to stage`}
+            value={app.status}
+            onChange={(e) =>
+              onMoveStage(app.id, e.target.value as ApplicationStatus)
+            }
+            className="h-7 w-full rounded-lg border border-stone-200 bg-[#FAF9F7] px-2 text-[11px] font-medium text-zinc-700 focus-visible:outline-none focus-visible:border-orange-400"
+          >
+            {APPLICATION_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                Stage: {s}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
 
       {app.next_follow_up_date ? (
         <div
@@ -93,7 +121,7 @@ function KanbanCardContent({
               : "bg-orange-50/70 text-orange-800"
           )}
         >
-          <BellRing className="h-3 w-3 shrink-0" />
+          <BellRing className="h-3 w-3 shrink-0" aria-hidden="true" />
           Follow-up: {formatShortDate(app.next_follow_up_date)}
         </div>
       ) : null}
@@ -101,7 +129,13 @@ function KanbanCardContent({
   );
 }
 
-function DraggableKanbanCard({ app }: { app: Application }) {
+function DraggableKanbanCard({
+  app,
+  onMoveStage,
+}: {
+  app: Application;
+  onMoveStage: (id: string, status: ApplicationStatus) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({
       id: app.id,
@@ -125,7 +159,7 @@ function DraggableKanbanCard({ app }: { app: Application }) {
         isDragging && "opacity-35"
       )}
     >
-      <KanbanCardContent app={app} />
+      <KanbanCardContent app={app} onMoveStage={onMoveStage} />
     </div>
   );
 }
@@ -134,10 +168,12 @@ function KanbanColumn({
   status,
   apps,
   onQuickAdd,
+  onMoveStage,
 }: {
   status: ApplicationStatus;
   apps: Application[];
   onQuickAdd: (status: ApplicationStatus) => void;
+  onMoveStage: (id: string, status: ApplicationStatus) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: status,
@@ -178,7 +214,13 @@ function KanbanColumn({
             Drop card here
           </div>
         ) : (
-          apps.map((app) => <DraggableKanbanCard key={app.id} app={app} />)
+          apps.map((app) => (
+            <DraggableKanbanCard
+              key={app.id}
+              app={app}
+              onMoveStage={onMoveStage}
+            />
+          ))
         )}
       </div>
     </div>
@@ -250,9 +292,7 @@ export default function KanbanBoardPage() {
     },
     onSuccess: (_data, vars) => {
       toast.success(`Moved to ${vars.status}`);
-      queryClient.invalidateQueries({ queryKey: ["applications"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      invalidatePipelineQueries(queryClient);
     },
   });
 
@@ -368,6 +408,11 @@ export default function KanbanBoardPage() {
                 onQuickAdd={(s) => {
                   setDefaultStage(s);
                   setAddOpen(true);
+                }}
+                onMoveStage={(id, targetStatus) => {
+                  const current = apps.find((a) => a.id === id);
+                  if (!current || current.status === targetStatus) return;
+                  moveMutation.mutate({ id, status: targetStatus });
                 }}
               />
             ))}

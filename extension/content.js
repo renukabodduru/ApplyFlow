@@ -138,7 +138,12 @@
   function detectSubmissionConfirmation() {
     const host = window.location.hostname.toLowerCase();
     const bodyText = cleanText(
-      document.body ? document.body.innerText.slice(0, 12000) : ""
+      document.body
+        ? (document.body.innerText || document.body.textContent || "").slice(
+            0,
+            12000
+          )
+        : ""
     ).toLowerCase();
 
     const patterns = [

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { computeAnalytics } from "@/lib/analytics/compute";
+import { serverError } from "@/lib/api/helpers";
 import { requireApiAuth } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -18,15 +19,8 @@ export async function GET() {
       .eq("event_type", "status_changed"),
   ]);
 
-  if (appsResult.error) {
-    return NextResponse.json({ error: appsResult.error.message }, { status: 500 });
-  }
-  if (eventsResult.error) {
-    return NextResponse.json(
-      { error: eventsResult.error.message },
-      { status: 500 }
-    );
-  }
+  if (appsResult.error) return serverError(appsResult.error.message);
+  if (eventsResult.error) return serverError(eventsResult.error.message);
 
   const summary = computeAnalytics(
     appsResult.data ?? [],

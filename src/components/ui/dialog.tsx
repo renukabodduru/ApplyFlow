@@ -32,6 +32,10 @@ export function Dialog({
 }: DialogProps) {
   useEffect(() => {
     if (!open) return;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
@@ -41,6 +45,7 @@ export function Dialog({
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus();
     };
   }, [open, onClose]);
 
@@ -52,6 +57,7 @@ export function Dialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="dialog-title"
+      aria-describedby={description ? "dialog-description" : undefined}
     >
       <div
         className="fixed inset-0 bg-zinc-950/35 backdrop-blur-[2px] transition-opacity"
@@ -72,7 +78,9 @@ export function Dialog({
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 text-sm text-zinc-500">{description}</p>
+              <p id="dialog-description" className="mt-0.5 text-sm text-zinc-500">
+                {description}
+              </p>
             ) : null}
           </div>
           <button

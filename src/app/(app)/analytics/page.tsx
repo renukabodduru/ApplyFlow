@@ -157,7 +157,11 @@ export default function AnalyticsPage() {
               <CardDescription>Daily applications in the last 30 days</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="h-64 w-full">
+              <div
+                className="h-64 w-full"
+                role="img"
+                aria-label="Applications over the last 30 days area chart"
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={data.overTime}
@@ -212,7 +216,11 @@ export default function AnalyticsPage() {
               <CardDescription>Current pipeline distribution across 8 stages</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="h-64 w-full">
+              <div
+                className="h-64 w-full"
+                role="img"
+                aria-label="Applications by pipeline status bar chart"
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={data.byStatus}
@@ -263,7 +271,11 @@ export default function AnalyticsPage() {
               <CardDescription>Where your applications originate</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="h-64 w-full">
+              <div
+                className="h-64 w-full"
+                role="img"
+                aria-label="Applications distribution by job platform pie chart"
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -305,7 +317,11 @@ export default function AnalyticsPage() {
               <CardDescription>Applications, interviews, and offers (last 6 months)</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="h-64 w-full">
+              <div
+                className="h-64 w-full"
+                role="img"
+                aria-label="Monthly job search activity bar chart"
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={data.monthlyActivity}

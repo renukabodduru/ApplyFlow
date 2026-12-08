@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireApiAuth } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
+import { badRequest, parseJsonBody, serverError } from "@/lib/api/helpers";
 
 const deleteAccountSchema = z.object({
   confirmation: z.literal("DELETE"),
@@ -12,19 +13,12 @@ export async function DELETE(request: Request) {
   const { supabase, user, errorResponse } = await requireApiAuth();
   if (errorResponse || !supabase || !user) return errorResponse!;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const { data: body, errorResponse: jsonError } = await parseJsonBody(request);
+  if (jsonError) return jsonError;
 
   const parsed = deleteAccountSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Please type "DELETE" to confirm account deletion.' },
-      { status: 400 }
-    );
+    return badRequest('Please type "DELETE" to confirm account deletion.');
   }
 
   if (!isSupabaseAdminConfigured()) {
@@ -38,7 +32,6 @@ export async function DELETE(request: Request) {
   }
 
   try {
-    // 1. Delete user's stored resume files from private storage bucket
     const { data: resumes } = await supabase
       .from("resumes")
       .select("file_path")
@@ -54,25 +47,17 @@ export async function DELETE(request: Request) {
       await admin.storage.from("resumes").remove(filePaths);
     }
 
-    // 2. Delete auth user (cascades profiles, applications, events, follow_ups, resumes, tokens)
-    const { error: deleteUserError } = await admin.auth.admin.deleteUser(user.id);
-    if (deleteUserError) {
-      return NextResponse.json(
-        { error: deleteUserError.message },
-        { status: 500 }
-      );
-    }
+    const { error: deleteUserError } = await admin.auth.admin.deleteUser(
+      user.id
+    );
+    if (deleteUserError) return serverError(deleteUserError.message);
 
     await supabase.auth.signOut();
 
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error ? err.message : "Failed to delete account data",
-      },
-      { status: 500 }
+    return serverError(
+      err instanceof Error ? err.message : "Failed to delete account data"
     );
   }
 }

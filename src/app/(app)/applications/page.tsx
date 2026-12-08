@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { fetchJson, invalidatePipelineQueries } from "@/lib/api/client-helpers";
 import { JOB_PLATFORMS } from "@/lib/constants";
 import { formatDate, safeExternalUrl } from "@/lib/utils";
 import {
@@ -61,27 +62,25 @@ function ApplicationsContent() {
       if (platformFilter) params.set("platform", platformFilter);
       if (workModeFilter) params.set("workMode", workModeFilter);
 
-      const res = await fetch(`/api/applications?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load applications");
-      return json as { applications: Application[] };
+      return fetchJson<{ applications: Application[] }>(
+        `/api/applications?${params.toString()}`,
+        undefined,
+        "Failed to load applications"
+      );
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/applications/${id}`, { method: "DELETE" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to delete application");
-      return json;
-    },
+    mutationFn: (id: string) =>
+      fetchJson(
+        `/api/applications/${id}`,
+        { method: "DELETE" },
+        "Failed to delete application"
+      ),
     onSuccess: () => {
       toast.success("Application deleted");
       setDeletingApp(null);
-      queryClient.invalidateQueries({ queryKey: ["applications"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
-      queryClient.invalidateQueries({ queryKey: ["follow-ups"] });
+      invalidatePipelineQueries(queryClient);
     },
     onError: (err: Error) => toast.error(err.message),
   });

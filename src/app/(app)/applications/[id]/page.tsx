@@ -37,6 +37,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  fetchJson,
+  invalidatePipelineQueries,
+  openResumeSignedUrl,
+} from "@/lib/api/client-helpers";
+import {
   cn,
   formatDate,
   formatRelativeTime,
@@ -65,116 +70,94 @@ export default function ApplicationDetailPage() {
 
   const detailQuery = useQuery({
     queryKey: ["application", id],
-    queryFn: async () => {
-      const res = await fetch(`/api/applications/${id}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Application not found");
-      return json as {
+    queryFn: () =>
+      fetchJson<{
         application: Application;
         followUps: FollowUp[];
         events: ApplicationEvent[];
-      };
-    },
+      }>(`/api/applications/${id}`, undefined, "Application not found"),
   });
 
   const statusMutation = useMutation({
-    mutationFn: async (status: ApplicationStatus) => {
-      const res = await fetch(`/api/applications/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to update status");
-      return json;
-    },
+    mutationFn: (status: ApplicationStatus) =>
+      fetchJson(
+        `/api/applications/${id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        },
+        "Failed to update status"
+      ),
     onSuccess: () => {
       toast.success("Status updated");
-      queryClient.invalidateQueries({ queryKey: ["application", id] });
-      queryClient.invalidateQueries({ queryKey: ["applications"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      invalidatePipelineQueries(queryClient, id);
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/applications/${id}`, { method: "DELETE" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to delete application");
-      return json;
-    },
+    mutationFn: () =>
+      fetchJson(
+        `/api/applications/${id}`,
+        { method: "DELETE" },
+        "Failed to delete application"
+      ),
     onSuccess: () => {
       toast.success("Application deleted");
-      queryClient.invalidateQueries({ queryKey: ["applications"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      invalidatePipelineQueries(queryClient);
       router.push("/applications");
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   const createFollowUpMutation = useMutation({
-    mutationFn: async (e: FormEvent) => {
+    mutationFn: (e: FormEvent) => {
       e.preventDefault();
-      const res = await fetch("/api/follow-ups", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          application_id: id,
-          title: followUpTitle,
-          due_date: followUpDate,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to add follow-up");
-      return json;
+      return fetchJson(
+        "/api/follow-ups",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            application_id: id,
+            title: followUpTitle,
+            due_date: followUpDate,
+          }),
+        },
+        "Failed to add follow-up"
+      );
     },
     onSuccess: () => {
       toast.success("Follow-up scheduled");
       setFollowUpTitle("");
-      queryClient.invalidateQueries({ queryKey: ["application", id] });
-      queryClient.invalidateQueries({ queryKey: ["follow-ups"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      invalidatePipelineQueries(queryClient, id);
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   const toggleFollowUpMutation = useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       followUpId,
       completed,
     }: {
       followUpId: string;
       completed: boolean;
-    }) => {
-      const res = await fetch(`/api/follow-ups/${followUpId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ completed }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to update follow-up");
-      return json;
-    },
+    }) =>
+      fetchJson(
+        `/api/follow-ups/${followUpId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ completed }),
+        },
+        "Failed to update follow-up"
+      ),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["application", id] });
-      queryClient.invalidateQueries({ queryKey: ["follow-ups"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      invalidatePipelineQueries(queryClient, id);
     },
     onError: (err: Error) => toast.error(err.message),
   });
-
-  async function downloadResume(resumeId: string) {
-    const res = await fetch(`/api/resumes/${resumeId}`);
-    const json = await res.json();
-    if (!res.ok || !json.url) {
-      toast.error(json.error || "Unable to open resume");
-      return;
-    }
-    window.open(json.url, "_blank", "noopener,noreferrer");
-  }
 
   if (detailQuery.isLoading) {
     return (
@@ -378,7 +361,7 @@ export default function ApplicationDetailPage() {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    onClick={() => downloadResume(app.resume!.id)}
+                    onClick={() => openResumeSignedUrl(app.resume!.id)}
                   >
                     Open
                   </Button>

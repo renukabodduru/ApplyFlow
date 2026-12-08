@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { fetchJson, openResumeSignedUrl } from "@/lib/api/client-helpers";
 import { RESUME_CATEGORIES } from "@/lib/constants";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
 import type { Resume } from "@/types/database";
@@ -58,12 +59,12 @@ export default function ResumesPage() {
 
   const resumesQuery = useQuery({
     queryKey: ["resumes"],
-    queryFn: async () => {
-      const res = await fetch("/api/resumes");
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load resumes");
-      return json as { resumes: ResumeWithUsage[] };
-    },
+    queryFn: () =>
+      fetchJson<{ resumes: ResumeWithUsage[] }>(
+        "/api/resumes",
+        undefined,
+        "Failed to load resumes"
+      ),
   });
 
   const uploadMutation = useMutation({
@@ -75,13 +76,11 @@ export default function ResumesPage() {
       formData.append("role_category", roleCategory);
       formData.append("is_default", String(isDefault));
 
-      const res = await fetch("/api/resumes", {
-        method: "POST",
-        body: formData,
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to upload resume");
-      return json;
+      return fetchJson(
+        "/api/resumes",
+        { method: "POST", body: formData },
+        "Failed to upload resume"
+      );
     },
     onSuccess: () => {
       toast.success("Resume uploaded");
@@ -95,22 +94,22 @@ export default function ResumesPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       id,
       payload,
     }: {
       id: string;
       payload: { title?: string; role_category?: string; is_default?: boolean };
-    }) => {
-      const res = await fetch(`/api/resumes/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to update resume");
-      return json;
-    },
+    }) =>
+      fetchJson(
+        `/api/resumes/${id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+        "Failed to update resume"
+      ),
     onSuccess: () => {
       toast.success("Resume updated");
       setEditing(null);
@@ -121,12 +120,12 @@ export default function ResumesPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/resumes/${id}`, { method: "DELETE" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to delete resume");
-      return json;
-    },
+    mutationFn: (id: string) =>
+      fetchJson(
+        `/api/resumes/${id}`,
+        { method: "DELETE" },
+        "Failed to delete resume"
+      ),
     onSuccess: () => {
       toast.success("Resume deleted");
       setDeleting(null);
@@ -135,16 +134,6 @@ export default function ResumesPage() {
     },
     onError: (err: Error) => toast.error(err.message),
   });
-
-  async function handleDownload(id: string) {
-    const res = await fetch(`/api/resumes/${id}`);
-    const json = await res.json();
-    if (!res.ok || !json.url) {
-      toast.error(json.error || "Unable to open resume");
-      return;
-    }
-    window.open(json.url, "_blank", "noopener,noreferrer");
-  }
 
   function handleUploadSubmit(e: FormEvent) {
     e.preventDefault();
@@ -257,7 +246,7 @@ export default function ResumesPage() {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    onClick={() => handleDownload(resume.id)}
+                    onClick={() => openResumeSignedUrl(resume.id)}
                   >
                     <Download className="h-3.5 w-3.5" />
                     Open

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/supabase/server";
+import { badRequest, serverError } from "@/lib/api/helpers";
 import { validateResumeFile } from "@/lib/validations/file-security";
 import {
   formatZodError,
@@ -25,12 +26,7 @@ export async function GET() {
       .not("resume_id", "is", null),
   ]);
 
-  if (resumesResult.error) {
-    return NextResponse.json(
-      { error: resumesResult.error.message },
-      { status: 500 }
-    );
-  }
+  if (resumesResult.error) return serverError(resumesResult.error.message);
 
   const usageMap = new Map<string, number>();
   for (const row of appsResult.data ?? []) {
@@ -55,18 +51,12 @@ export async function POST(request: Request) {
   try {
     formData = await request.formData();
   } catch {
-    return NextResponse.json(
-      { error: "Expected multipart/form-data upload" },
-      { status: 400 }
-    );
+    return badRequest("Expected multipart/form-data upload");
   }
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json(
-      { error: "Please select a resume file to upload." },
-      { status: 400 }
-    );
+    return badRequest("Please select a resume file to upload.");
   }
 
   const metaParsed = resumeMetadataSchema.safeParse({
@@ -76,10 +66,7 @@ export async function POST(request: Request) {
   });
 
   if (!metaParsed.success) {
-    return NextResponse.json(
-      { error: formatZodError(metaParsed.error) },
-      { status: 400 }
-    );
+    return badRequest(formatZodError(metaParsed.error));
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -92,10 +79,7 @@ export async function POST(request: Request) {
   );
 
   if (!fileCheck.valid || !fileCheck.safeFileName) {
-    return NextResponse.json(
-      { error: fileCheck.error || "Invalid resume file" },
-      { status: 400 }
-    );
+    return badRequest(fileCheck.error || "Invalid resume file");
   }
 
   const storagePath = `${user.id}/${crypto.randomUUID()}-${fileCheck.safeFileName}`;
@@ -108,10 +92,7 @@ export async function POST(request: Request) {
     });
 
   if (uploadError) {
-    return NextResponse.json(
-      { error: `Storage upload failed: ${uploadError.message}` },
-      { status: 500 }
-    );
+    return serverError(`Storage upload failed: ${uploadError.message}`);
   }
 
   if (metaParsed.data.is_default) {
@@ -138,7 +119,7 @@ export async function POST(request: Request) {
 
   if (insertError) {
     await supabase.storage.from("resumes").remove([storagePath]);
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+    return serverError(insertError.message);
   }
 
   return NextResponse.json(
