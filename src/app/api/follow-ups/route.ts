@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/supabase/server";
 import {
+  badRequest,
+  notFound,
+  parseJsonBody,
+  serverError,
+  unwrapRelation,
+} from "@/lib/api/helpers";
+import {
   followUpCreateSchema,
   formatZodError,
 } from "@/lib/validations/schemas";
@@ -11,22 +18,16 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("follow_ups")
-    .select(
-      "*, application:applications(id, company, job_title, status)"
-    )
+    .select("*, application:applications(id, company, job_title, status)")
     .eq("user_id", user.id)
     .order("completed", { ascending: true })
     .order("due_date", { ascending: true });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return serverError(error.message);
 
   const followUps = (data ?? []).map((row) => ({
     ...row,
-    application: Array.isArray(row.application)
-      ? row.application[0] ?? null
-      : row.application ?? null,
+    application: unwrapRelation(row.application),
   }));
 
   return NextResponse.json({ followUps });
@@ -36,19 +37,12 @@ export async function POST(request: Request) {
   const { supabase, user, errorResponse } = await requireApiAuth();
   if (errorResponse || !supabase || !user) return errorResponse!;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const { data: body, errorResponse: jsonError } = await parseJsonBody(request);
+  if (jsonError) return jsonError;
 
   const parsed = followUpCreateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: formatZodError(parsed.error) },
-      { status: 400 }
-    );
+    return badRequest(formatZodError(parsed.error));
   }
 
   const { application_id, title, due_date, notes } = parsed.data;
@@ -61,10 +55,7 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (appErr || !appRow) {
-    return NextResponse.json(
-      { error: "Application not found in your account." },
-      { status: 404 }
-    );
+    return notFound("Application not found in your account.");
   }
 
   const { data: created, error } = await supabase
@@ -79,11 +70,8 @@ export async function POST(request: Request) {
     .select("*, application:applications(id, company, job_title, status)")
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return serverError(error.message);
 
-  // Sync next_follow_up_date if empty or later than new due_date
   if (
     !appRow.next_follow_up_date ||
     due_date < appRow.next_follow_up_date
@@ -106,9 +94,7 @@ export async function POST(request: Request) {
     {
       followUp: {
         ...created,
-        application: Array.isArray(created.application)
-          ? created.application[0] ?? null
-          : created.application ?? null,
+        application: unwrapRelation(created.application),
       },
     },
     { status: 201 }

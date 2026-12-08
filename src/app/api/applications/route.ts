@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/supabase/server";
 import {
+  badRequest,
+  parseJsonBody,
+  serverError,
+  unwrapRelation,
+} from "@/lib/api/helpers";
+import {
   applicationCreateSchema,
   formatZodError,
 } from "@/lib/validations/schemas";
@@ -51,13 +57,11 @@ export async function GET(request: Request) {
 
   const { data, error } = await query;
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return serverError(error.message);
 
   const applications = (data ?? []).map((row) => ({
     ...row,
-    resume: Array.isArray(row.resume) ? row.resume[0] ?? null : row.resume ?? null,
+    resume: unwrapRelation(row.resume),
   }));
 
   return NextResponse.json({ applications });
@@ -67,19 +71,12 @@ export async function POST(request: Request) {
   const { supabase, user, errorResponse } = await requireApiAuth();
   if (errorResponse || !supabase || !user) return errorResponse!;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const { data: body, errorResponse: jsonError } = await parseJsonBody(request);
+  if (jsonError) return jsonError;
 
   const parsed = applicationCreateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: formatZodError(parsed.error) },
-      { status: 400 }
-    );
+    return badRequest(formatZodError(parsed.error));
   }
 
   const payload = parsed.data;
@@ -94,10 +91,7 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (resumeErr || !resumeRow) {
-      return NextResponse.json(
-        { error: "Selected resume was not found in your account." },
-        { status: 400 }
-      );
+      return badRequest("Selected resume was not found in your account.");
     }
   }
 
@@ -111,9 +105,7 @@ export async function POST(request: Request) {
     .select("*, resume:resumes(id, title, role_category, file_name)")
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return serverError(error.message);
 
   await supabase.from("application_events").insert({
     user_id: user.id,
@@ -136,9 +128,7 @@ export async function POST(request: Request) {
     {
       application: {
         ...created,
-        resume: Array.isArray(created.resume)
-          ? created.resume[0] ?? null
-          : created.resume ?? null,
+        resume: unwrapRelation(created.resume),
       },
     },
     { status: 201 }

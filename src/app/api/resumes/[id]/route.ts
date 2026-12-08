@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/supabase/server";
+import {
+  badRequest,
+  isValidUuid,
+  notFound,
+  parseJsonBody,
+  serverError,
+} from "@/lib/api/helpers";
 import { formatZodError, resumeUpdateSchema } from "@/lib/validations/schemas";
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(
   _request: Request,
@@ -13,9 +17,7 @@ export async function GET(
   if (errorResponse || !supabase || !user) return errorResponse!;
 
   const { id } = await context.params;
-  if (!UUID_RE.test(id)) {
-    return NextResponse.json({ error: "Invalid resume ID" }, { status: 400 });
-  }
+  if (!isValidUuid(id)) return badRequest("Invalid resume ID");
 
   const { data: resume, error } = await supabase
     .from("resumes")
@@ -24,22 +26,15 @@ export async function GET(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-  if (!resume) {
-    return NextResponse.json({ error: "Resume not found" }, { status: 404 });
-  }
+  if (error) return serverError(error.message);
+  if (!resume) return notFound("Resume not found");
 
   const { data: signed, error: signError } = await supabase.storage
     .from("resumes")
     .createSignedUrl(resume.file_path, 60);
 
   if (signError || !signed?.signedUrl) {
-    return NextResponse.json(
-      { error: signError?.message || "Unable to create download URL" },
-      { status: 500 }
-    );
+    return serverError(signError?.message || "Unable to create download URL");
   }
 
   return NextResponse.json({ url: signed.signedUrl, resume });
@@ -53,23 +48,14 @@ export async function PATCH(
   if (errorResponse || !supabase || !user) return errorResponse!;
 
   const { id } = await context.params;
-  if (!UUID_RE.test(id)) {
-    return NextResponse.json({ error: "Invalid resume ID" }, { status: 400 });
-  }
+  if (!isValidUuid(id)) return badRequest("Invalid resume ID");
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const { data: body, errorResponse: jsonError } = await parseJsonBody(request);
+  if (jsonError) return jsonError;
 
   const parsed = resumeUpdateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: formatZodError(parsed.error) },
-      { status: 400 }
-    );
+    return badRequest(formatZodError(parsed.error));
   }
 
   if (parsed.data.is_default === true) {
@@ -87,12 +73,8 @@ export async function PATCH(
     .select("*")
     .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-  if (!updated) {
-    return NextResponse.json({ error: "Resume not found" }, { status: 404 });
-  }
+  if (error) return serverError(error.message);
+  if (!updated) return notFound("Resume not found");
 
   return NextResponse.json({ resume: updated });
 }
@@ -105,9 +87,7 @@ export async function DELETE(
   if (errorResponse || !supabase || !user) return errorResponse!;
 
   const { id } = await context.params;
-  if (!UUID_RE.test(id)) {
-    return NextResponse.json({ error: "Invalid resume ID" }, { status: 400 });
-  }
+  if (!isValidUuid(id)) return badRequest("Invalid resume ID");
 
   const { data: existing, error: fetchError } = await supabase
     .from("resumes")
@@ -116,12 +96,8 @@ export async function DELETE(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (fetchError) {
-    return NextResponse.json({ error: fetchError.message }, { status: 500 });
-  }
-  if (!existing) {
-    return NextResponse.json({ error: "Resume not found" }, { status: 404 });
-  }
+  if (fetchError) return serverError(fetchError.message);
+  if (!existing) return notFound("Resume not found");
 
   await supabase.storage.from("resumes").remove([existing.file_path]);
 
@@ -131,9 +107,7 @@ export async function DELETE(
     .eq("id", id)
     .eq("user_id", user.id);
 
-  if (deleteError) {
-    return NextResponse.json({ error: deleteError.message }, { status: 500 });
-  }
+  if (deleteError) return serverError(deleteError.message);
 
   return NextResponse.json({ deleted: true, id });
 }

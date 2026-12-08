@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/supabase/server";
 import {
+  badRequest,
+  isValidUuid,
+  notFound,
+  parseJsonBody,
+  serverError,
+  unwrapRelation,
+} from "@/lib/api/helpers";
+import {
   followUpUpdateSchema,
   formatZodError,
 } from "@/lib/validations/schemas";
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function PATCH(
   request: Request,
@@ -16,23 +21,14 @@ export async function PATCH(
   if (errorResponse || !supabase || !user) return errorResponse!;
 
   const { id } = await context.params;
-  if (!UUID_RE.test(id)) {
-    return NextResponse.json({ error: "Invalid follow-up ID" }, { status: 400 });
-  }
+  if (!isValidUuid(id)) return badRequest("Invalid follow-up ID");
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const { data: body, errorResponse: jsonError } = await parseJsonBody(request);
+  if (jsonError) return jsonError;
 
   const parsed = followUpUpdateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: formatZodError(parsed.error) },
-      { status: 400 }
-    );
+    return badRequest(formatZodError(parsed.error));
   }
 
   const { data: existing, error: fetchError } = await supabase
@@ -42,12 +38,8 @@ export async function PATCH(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (fetchError) {
-    return NextResponse.json({ error: fetchError.message }, { status: 500 });
-  }
-  if (!existing) {
-    return NextResponse.json({ error: "Follow-up not found" }, { status: 404 });
-  }
+  if (fetchError) return serverError(fetchError.message);
+  if (!existing) return notFound("Follow-up not found");
 
   const updateData: Record<string, unknown> = { ...parsed.data };
   if (typeof parsed.data.completed === "boolean") {
@@ -64,14 +56,10 @@ export async function PATCH(
     .select("*, application:applications(id, company, job_title, status)")
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return serverError(error.message);
 
   if (parsed.data.completed === true && !existing.completed) {
-    const appObj = Array.isArray(existing.application)
-      ? existing.application[0]
-      : existing.application;
+    const appObj = unwrapRelation(existing.application);
     await supabase.from("application_events").insert({
       user_id: user.id,
       application_id: existing.application_id,
@@ -85,9 +73,7 @@ export async function PATCH(
   return NextResponse.json({
     followUp: {
       ...updated,
-      application: Array.isArray(updated.application)
-        ? updated.application[0] ?? null
-        : updated.application ?? null,
+      application: unwrapRelation(updated.application),
     },
   });
 }
@@ -100,9 +86,7 @@ export async function DELETE(
   if (errorResponse || !supabase || !user) return errorResponse!;
 
   const { id } = await context.params;
-  if (!UUID_RE.test(id)) {
-    return NextResponse.json({ error: "Invalid follow-up ID" }, { status: 400 });
-  }
+  if (!isValidUuid(id)) return badRequest("Invalid follow-up ID");
 
   const { data, error } = await supabase
     .from("follow_ups")
@@ -112,12 +96,8 @@ export async function DELETE(
     .select("id")
     .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-  if (!data) {
-    return NextResponse.json({ error: "Follow-up not found" }, { status: 404 });
-  }
+  if (error) return serverError(error.message);
+  if (!data) return notFound("Follow-up not found");
 
   return NextResponse.json({ deleted: true, id: data.id });
 }

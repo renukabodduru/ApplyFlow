@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/supabase/server";
+import { serverError, unwrapRelation } from "@/lib/api/helpers";
 import { IN_PROGRESS_STATUSES } from "@/lib/constants";
 import type { ApplicationStatus, DashboardSummary } from "@/types/database";
 
@@ -31,18 +32,9 @@ export async function GET() {
       .limit(8),
   ]);
 
-  if (appsResult.error) {
-    return NextResponse.json({ error: appsResult.error.message }, { status: 500 });
-  }
-  if (eventsResult.error) {
-    return NextResponse.json({ error: eventsResult.error.message }, { status: 500 });
-  }
-  if (followUpsResult.error) {
-    return NextResponse.json(
-      { error: followUpsResult.error.message },
-      { status: 500 }
-    );
-  }
+  if (appsResult.error) return serverError(appsResult.error.message);
+  if (eventsResult.error) return serverError(eventsResult.error.message);
+  if (followUpsResult.error) return serverError(followUpsResult.error.message);
 
   const apps = appsResult.data ?? [];
   const total = apps.length;
@@ -96,15 +88,11 @@ export async function GET() {
     },
     recentActivity: (eventsResult.data ?? []).map((row) => ({
       ...row,
-      application: Array.isArray(row.application)
-        ? row.application[0] ?? null
-        : row.application ?? null,
+      application: unwrapRelation(row.application),
     })),
     upcomingFollowUps: (followUpsResult.data ?? []).map((row) => ({
       ...row,
-      application: Array.isArray(row.application)
-        ? row.application[0] ?? null
-        : row.application ?? null,
+      application: unwrapRelation(row.application),
     })),
     trends,
   };

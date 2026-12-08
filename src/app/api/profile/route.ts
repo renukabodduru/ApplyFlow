@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/supabase/server";
+import { badRequest, parseJsonBody, serverError } from "@/lib/api/helpers";
 import { formatZodError, profileUpdateSchema } from "@/lib/validations/schemas";
 
 export async function GET() {
@@ -12,9 +13,7 @@ export async function GET() {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return serverError(error.message);
 
   if (!data) {
     const { data: created, error: createError } = await supabase
@@ -30,9 +29,7 @@ export async function GET() {
       .select("*")
       .single();
 
-    if (createError) {
-      return NextResponse.json({ error: createError.message }, { status: 500 });
-    }
+    if (createError) return serverError(createError.message);
     return NextResponse.json({ profile: created });
   }
 
@@ -43,19 +40,12 @@ export async function PATCH(request: Request) {
   const { supabase, user, errorResponse } = await requireApiAuth();
   if (errorResponse || !supabase || !user) return errorResponse!;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const { data: body, errorResponse: jsonError } = await parseJsonBody(request);
+  if (jsonError) return jsonError;
 
   const parsed = profileUpdateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: formatZodError(parsed.error) },
-      { status: 400 }
-    );
+    return badRequest(formatZodError(parsed.error));
   }
 
   const { data, error } = await supabase
@@ -68,9 +58,7 @@ export async function PATCH(request: Request) {
     .select("*")
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return serverError(error.message);
 
   if (parsed.data.full_name !== undefined) {
     await supabase.auth.updateUser({
